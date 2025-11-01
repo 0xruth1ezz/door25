@@ -11,9 +11,7 @@ impl MigrationTrait for Migration {
             &[
             
             ("id", ColType::PkAuto),
-            
-            ("user_pid", ColType::Text),
-            ("uid", ColType::UuidUniq),
+            ("uid", ColType::String),
             ("door_info", ColType::JsonNull),
             ],
             &[
