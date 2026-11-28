@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
 use crate::{
-    controllers::spa::serve_spa,
+    controllers::spa::render_login_page,
     mailers::auth::AuthMailer,
     models::{
         _entities::users,
@@ -338,5 +338,5 @@ pub async fn handle_login(
 }
 
 pub fn public_view_routes() -> Routes {
-    Routes::new().add("/login", get(serve_spa).post(handle_login))
+    Routes::new().add("/login", get(render_login_page).post(handle_login))
 }

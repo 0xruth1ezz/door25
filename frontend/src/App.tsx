@@ -9,6 +9,7 @@ import {
 } from "solid-js"
 import { Shell } from "./components/Shell"
 import { getCurrentUser, logoutUser, type User } from "./lib/api"
+import type { ServerBootstrapData } from "./lib/bootstrap"
 import { colorMode } from "./lib/preferences"
 import {
   currentLocation,
@@ -27,32 +28,38 @@ function formatTimestamp(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-export function App() {
-  const [user, setUser] = createSignal<User | null>(null)
-  const [authReady, setAuthReady] = createSignal(false)
-  const [timestamp, setTimestamp] = createSignal(formatTimestamp(new Date()))
+interface AppProps {
+  initialData: ServerBootstrapData | null
+}
+
+export function App(props: AppProps) {
+  const hasServerBootstrap = props.initialData !== null
+  const [user, setUser] = createSignal<User | null>(
+    props.initialData?.user ?? null
+  )
+  const [authReady, setAuthReady] = createSignal(hasServerBootstrap)
+  const [timestamp, setTimestamp] = createSignal(
+    props.initialData?.generatedAt ?? formatTimestamp(new Date())
+  )
 
   const touchTimestamp = () => setTimestamp(formatTimestamp(new Date()))
 
-  async function refreshSession(): Promise<User | null> {
-    try {
-      const current = await getCurrentUser()
-      setUser(current)
-      touchTimestamp()
-      return current
-    } catch {
-      setUser(null)
-      return null
-    } finally {
-      setAuthReady(true)
-    }
-  }
-
+  // Only fetch /api/auth/current when running without Rust SSR (e.g. Vite dev server).
   onSettled(() => {
-    void refreshSession()
+    if (hasServerBootstrap) return
+    getCurrentUser()
+      .then((current) => {
+        setUser(current)
+        touchTimestamp()
+      })
+      .catch(() => {
+        setUser(null)
+      })
+      .finally(() => {
+        setAuthReady(true)
+      })
   })
 
-  // Keep document title in sync with active route
   createEffect(
     () => currentRoute().kind,
     (kind) => {
@@ -67,7 +74,7 @@ export function App() {
     }
   )
 
-  // Redirect between protected routes and /login based on session state
+  // Client-side guard fallback when running in dev mode without Rust SSR.
   createEffect(
     () => ({
       ready: authReady(),
@@ -76,7 +83,7 @@ export function App() {
       loc: currentLocation(),
     }),
     ({ ready, authed, route, loc }) => {
-      if (!ready) return
+      if (!ready || hasServerBootstrap) return
 
       if (route.kind === "home") {
         navigate(authed ? "/doors" : "/login", { replace: true })
@@ -99,7 +106,7 @@ export function App() {
     setUser(null)
     const loc = currentLocation()
     const next = encodeURIComponent(`${loc.pathname}${loc.search}`)
-    navigate(`/login?next=${next}`, { replace: true })
+    window.location.assign(`/login?next=${next}`)
   }
 
   async function handleLogout() {
@@ -110,15 +117,23 @@ export function App() {
     }
     setUser(null)
     toaster.info("Signed out")
-    navigate("/login", { replace: true })
+    window.location.assign("/login")
   }
 
   async function handleLoginSuccess() {
     const route = currentRoute()
-    const next = route.kind === "login" ? safeNextPath(route.next) : "/doors"
-    await refreshSession()
-    navigate(next, { replace: true })
+    const next =
+      route.kind === "login"
+        ? safeNextPath(route.next ?? props.initialData?.next ?? null)
+        : "/doors"
+    // Perform a server navigation so the backend guards & executes /doors or /door/:uid/open server-side.
+    window.location.assign(next)
   }
+
+  const initialDoors =
+    props.initialData?.page === "doors" ? props.initialData.doors : undefined
+  const initialOpen =
+    props.initialData?.page === "open" ? props.initialData.open : undefined
 
   return (
     <Preferences preferences={[colorMode]}>
@@ -131,7 +146,11 @@ export function App() {
         <Show
           when={authReady()}
           fallback={
-            <div class="panel skeleton-list" aria-busy="true" aria-label="Loading console">
+            <div
+              class="panel skeleton-list"
+              aria-busy="true"
+              aria-label="Loading console"
+            >
               <div class="skeleton-row" />
             </div>
           }
@@ -142,6 +161,7 @@ export function App() {
             </Match>
             <Match when={currentRoute().kind === "doors" && user()}>
               <DoorsPage
+                initialDoors={initialDoors}
                 onUnauthorized={handleUnauthorized}
                 onSynced={touchTimestamp}
               />
@@ -156,6 +176,9 @@ export function App() {
               {(uid) => (
                 <DoorOpenPage
                   uid={uid()}
+                  initialDispatch={
+                    initialOpen?.uid === uid() ? initialOpen : undefined
+                  }
                   onUnauthorized={handleUnauthorized}
                   onSynced={touchTimestamp}
                 />

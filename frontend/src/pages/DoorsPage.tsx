@@ -8,23 +8,26 @@ import {
   listDoors,
   type Door,
 } from "../lib/api"
-import { handleLinkClick } from "../lib/router"
 
 interface DoorsPageProps {
+  initialDoors?: Door[]
   onUnauthorized: () => void
   onSynced: () => void
 }
 
 export function DoorsPage(props: DoorsPageProps) {
-  const [doors, setDoors] = createSignal<Door[]>([])
-  const [loading, setLoading] = createSignal(true)
+  const hasInitial = props.initialDoors !== undefined
+  const [doors, setDoors] = createSignal<Door[]>(props.initialDoors ?? [])
+  const [loading, setLoading] = createSignal(!hasInitial)
   const [error, setError] = createSignal<string | null>(null)
   const [query, setQuery] = createSignal("")
-  const [reloadTick, setReloadTick] = createSignal(0)
+  // Start at 0 when server already supplied doors; increment on Refresh click.
+  const [reloadTick, setReloadTick] = createSignal(hasInitial ? 0 : 1)
 
   createEffect(
     () => reloadTick(),
-    () => {
+    (tick) => {
+      if (tick === 0) return
       const controller = new AbortController()
       setLoading(true)
       setError(null)
@@ -132,7 +135,11 @@ export function DoorsPage(props: DoorsPageProps) {
       <Show
         when={!loading()}
         fallback={
-          <div class="panel skeleton-list" aria-busy="true" aria-label="Loading doors">
+          <div
+            class="panel skeleton-list"
+            aria-busy="true"
+            aria-label="Loading doors"
+          >
             <div class="skeleton-row" />
             <div class="skeleton-row" />
           </div>
@@ -221,11 +228,7 @@ export function DoorsPage(props: DoorsPageProps) {
                                 class="btn btn--row"
                                 aria-label={`Open door ${door.uid}`}
                                 render={(btnProps) => (
-                                  <a
-                                    {...btnProps}
-                                    href={href}
-                                    onClick={handleLinkClick(href)}
-                                  >
+                                  <a {...btnProps} href={href}>
                                     Open
                                   </a>
                                 )}

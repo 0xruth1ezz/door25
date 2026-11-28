@@ -16,7 +16,7 @@ import {
 import { Show } from "solid-js"
 import type { User } from "../lib/api"
 import { colorMode, type ColorMode } from "../lib/preferences"
-import { currentRoute, handleLinkClick } from "../lib/router"
+import { currentRoute } from "../lib/router"
 import { toaster } from "../lib/toast"
 
 interface ShellProps {
@@ -42,7 +42,6 @@ export function Shell(props: ShellProps) {
             class="brand"
             href={props.user ? "/doors" : "/login"}
             aria-label="Door25 home"
-            onClick={handleLinkClick(props.user ? "/doors" : "/login")}
           >
             <img
               class="brand__logo"
@@ -63,7 +62,6 @@ export function Shell(props: ShellProps) {
                   aria-current={
                     currentRoute().kind === "doors" ? "page" : undefined
                   }
-                  onClick={handleLinkClick("/doors")}
                 >
                   Doors
                 </a>

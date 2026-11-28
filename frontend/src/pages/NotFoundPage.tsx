@@ -1,5 +1,4 @@
 import { Button } from "@ui-sdk/solid/button"
-import { handleLinkClick } from "../lib/router"
 
 export function NotFoundPage() {
   return (
@@ -13,7 +12,7 @@ export function NotFoundPage() {
         <Button
           class="btn btn--secondary"
           render={(btnProps) => (
-            <a {...btnProps} href="/doors" onClick={handleLinkClick("/doors")}>
+            <a {...btnProps} href="/doors">
               Back to doors
             </a>
           )}

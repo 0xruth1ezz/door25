@@ -79,6 +79,12 @@ async fn call_octlife_open_door(
     )))
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct OpenDoorOutput {
+    pub door: Model,
+    pub response: serde_json::Value,
+}
+
 async fn load_item(ctx: &AppContext, uid: String) -> Result<Model> {
     let item = Entity::find()
         .filter(Column::Uid.eq(uid))
@@ -87,21 +93,71 @@ async fn load_item(ctx: &AppContext, uid: String) -> Result<Model> {
     item.ok_or_else(|| Error::NotFound)
 }
 
-#[debug_handler]
-pub async fn list(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
-    let user_pid = auth.claims.pid.to_string();
+pub async fn list_for_user(ctx: &AppContext, user_pid: &str) -> Result<Vec<Model>> {
     let door_links = user_doors::Entity::find()
         .filter(user_doors::Column::UserPid.eq(user_pid))
         .all(&ctx.db)
         .await?;
     if door_links.is_empty() {
-        return format::json(Vec::<Model>::new());
+        return Ok(Vec::new());
     }
     let door_uids: Vec<String> = door_links.into_iter().map(|link| link.door_uid).collect();
     let doors = Entity::find()
         .filter(Column::Uid.is_in(door_uids))
         .all(&ctx.db)
         .await?;
+    Ok(doors)
+}
+
+pub async fn open_for_user(
+    ctx: &AppContext,
+    user_pid: &str,
+    uid: String,
+) -> Result<OpenDoorOutput> {
+    let door_link = user_doors::Entity::find()
+        .filter(
+            user_doors::Column::UserPid
+                .eq(user_pid)
+                .and(user_doors::Column::DoorUid.eq(uid.clone())),
+        )
+        .one(&ctx.db)
+        .await?;
+    if door_link.is_none() {
+        return Err(Error::NotFound);
+    }
+    let door = load_item(ctx, uid).await?;
+
+    let oct_conf = oct_confs::Entity::find()
+        .filter(
+            oct_confs::Column::UserPid
+                .eq(user_pid)
+                .and(oct_confs::Column::Token.is_not_null()),
+        )
+        .one(&ctx.db)
+        .await?;
+    let Some(oct_conf) = oct_conf else {
+        return Err(Error::BadRequest("OCT configuration not found".to_string()));
+    };
+
+    let openid = oct_conf
+        .openid
+        .as_deref()
+        .ok_or_else(|| Error::BadRequest("OCT openid missing".to_string()))?;
+    let token = oct_conf
+        .token
+        .as_deref()
+        .ok_or_else(|| Error::BadRequest("OCT token missing".to_string()))?;
+    let body = call_octlife_open_door(openid, token, door.door_info.clone()).await?;
+
+    Ok(OpenDoorOutput {
+        door,
+        response: body,
+    })
+}
+
+#[debug_handler]
+pub async fn list(auth: auth::JWT, State(ctx): State<AppContext>) -> Result<Response> {
+    let doors = list_for_user(&ctx, &auth.claims.pid).await?;
     format::json(doors)
 }
 
@@ -133,43 +189,8 @@ pub async fn open(
     Path(uid): Path<String>,
     State(ctx): State<AppContext>,
 ) -> Result<Response> {
-    let user_pid = auth.claims.pid.to_string();
-    let door_link = user_doors::Entity::find()
-        .filter(
-            user_doors::Column::UserPid
-                .eq(&user_pid)
-                .and(user_doors::Column::DoorUid.eq(uid.clone())),
-        )
-        .one(&ctx.db)
-        .await?;
-    if door_link.is_none() {
-        return Err(Error::NotFound);
-    }
-    let door = load_item(&ctx, uid).await?;
-
-    let oct_conf = oct_confs::Entity::find()
-        .filter(
-            oct_confs::Column::UserPid
-                .eq(&user_pid)
-                .and(oct_confs::Column::Token.is_not_null()),
-        )
-        .one(&ctx.db)
-        .await?;
-    if oct_conf.is_none() {
-        return Err(Error::BadRequest("OCT configuration not found".to_string()));
-    }
-
-    let oct_conf = oct_conf.unwrap();
-    let openid = oct_conf.openid.clone().unwrap();
-    let token = oct_conf.token.clone().unwrap();
-    let body = call_octlife_open_door(&openid, &token, door.door_info.clone()).await?;
-
-    format::json({
-        serde_json::json!({
-            "door": door,
-            "response": body,
-        })
-    })
+    let output = open_for_user(&ctx, &auth.claims.pid, uid).await?;
+    format::json(output)
 }
 
 #[debug_handler]

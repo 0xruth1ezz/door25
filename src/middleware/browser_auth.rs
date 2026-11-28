@@ -1,10 +1,13 @@
 use axum::{
     extract::Request,
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     middleware::Next,
     response::{IntoResponse, Redirect, Response},
 };
 use loco_rs::{auth::jwt::JWT, prelude::*};
+
+#[derive(Clone, Debug)]
+pub struct AuthenticatedPid(pub String);
 
 fn login_redirect_target(request: &Request) -> String {
     let path_and_query = request
@@ -30,60 +33,62 @@ fn login_redirect_target(request: &Request) -> String {
     format!("/login?next={encoded}")
 }
 
-/// Middleware that checks for a valid JWT token in cookies.
-/// If the token is missing or invalid, redirects to the login page.
-/// Use this for browser-facing routes that should redirect instead of returning 401.
-pub async fn browser_auth_middleware(
-    State(ctx): State<AppContext>,
-    request: Request,
-    next: Next,
-) -> Response {
-    let redirect_to = login_redirect_target(&request);
-
-    // Extract token from cookie
-    let token = request
-        .headers()
+/// Extracts and validates the JWT `token` cookie, returning the user `pid` if valid.
+pub fn extract_authenticated_pid(
+    ctx: &AppContext,
+    headers: &HeaderMap,
+) -> std::result::Result<Option<String>, StatusCode> {
+    let token = headers
         .get("cookie")
         .and_then(|cookie_header| cookie_header.to_str().ok())
         .and_then(|cookies| {
             cookies
                 .split(';')
-                .map(|s| s.trim())
-                .find(|s| s.starts_with("token="))
-                .map(|s| s.trim_start_matches("token=").to_string())
+                .map(str::trim)
+                .find_map(|s| s.strip_prefix("token="))
         });
 
-    let Some(token) = token else {
-        tracing::debug!("No token cookie found, redirecting to login");
-        return Redirect::to(&redirect_to).into_response();
+    let Some(token) = token.filter(|t| !t.is_empty()) else {
+        return Ok(None);
     };
 
-    if token.is_empty() {
-        tracing::debug!("Empty token cookie, redirecting to login");
-        return Redirect::to(&redirect_to).into_response();
-    }
+    let jwt_config = ctx.config.get_jwt_config().map_err(|e| {
+        tracing::error!("Failed to get JWT config: {}", e);
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
 
-    // Validate the JWT token
-    let jwt_config = match ctx.config.get_jwt_config() {
-        Ok(config) => config,
+    match JWT::new(&jwt_config.secret).validate(token) {
+        Ok(claims) if !claims.claims.pid.is_empty() => Ok(Some(claims.claims.pid)),
+        Ok(_) => Ok(None),
         Err(e) => {
-            tracing::error!("Failed to get JWT config: {}", e);
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            tracing::debug!("Invalid token cookie: {}", e);
+            Ok(None)
         }
-    };
+    }
+}
 
-    match JWT::new(&jwt_config.secret).validate(&token) {
-        Ok(claims) => {
-            if claims.claims.pid.is_empty() {
-                tracing::debug!("Token has empty pid, redirecting to login");
-                return Redirect::to(&redirect_to).into_response();
-            }
-            // Token is valid, proceed with the request
+/// Middleware that checks for a valid JWT token in cookies.
+/// If the token is missing or invalid, redirects to the login page.
+/// Validated user `pid` is stored in request extensions so handlers avoid re-verifying the JWT.
+pub async fn browser_auth_middleware(
+    State(ctx): State<AppContext>,
+    mut request: Request,
+    next: Next,
+) -> Response {
+    let redirect_to = login_redirect_target(&request);
+
+    match extract_authenticated_pid(&ctx, request.headers()) {
+        Ok(Some(pid)) => {
+            request.extensions_mut().insert(AuthenticatedPid(pid));
             next.run(request).await
         }
-        Err(e) => {
-            tracing::debug!("Invalid token: {}, redirecting to login", e);
+        Ok(None) => {
+            tracing::debug!(
+                "Unauthenticated browser request, redirecting to {}",
+                redirect_to
+            );
             Redirect::to(&redirect_to).into_response()
         }
+        Err(status) => status.into_response(),
     }
 }

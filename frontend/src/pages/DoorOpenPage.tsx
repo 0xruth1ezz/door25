@@ -1,19 +1,25 @@
 import { Button } from "@ui-sdk/solid/button"
-import { createEffect, createSignal, Show } from "solid-js"
+import { createEffect, createSignal, onSettled, Show } from "solid-js"
 import { ApiError, formatJson, openDoor, type OpenDoorResult } from "../lib/api"
-import { handleLinkClick } from "../lib/router"
+import type { OpenPageBootstrap } from "../lib/bootstrap"
 import { toaster } from "../lib/toast"
 
 interface DoorOpenPageProps {
   uid: string
+  initialDispatch?: OpenPageBootstrap
   onUnauthorized: () => void
   onSynced: () => void
 }
 
 export function DoorOpenPage(props: DoorOpenPageProps) {
-  const [result, setResult] = createSignal<OpenDoorResult | null>(null)
-  const [loading, setLoading] = createSignal(true)
-  const [error, setError] = createSignal<string | null>(null)
+  const hasInitial = props.initialDispatch !== undefined
+  const [result, setResult] = createSignal<OpenDoorResult | null>(
+    props.initialDispatch?.result ?? null
+  )
+  const [loading, setLoading] = createSignal(!hasInitial)
+  const [error, setError] = createSignal<string | null>(
+    props.initialDispatch?.error ?? null
+  )
 
   async function dispatch(uid: string, signal?: AbortSignal) {
     setLoading(true)
@@ -42,9 +48,22 @@ export function DoorOpenPage(props: DoorOpenPageProps) {
     }
   }
 
+  onSettled(() => {
+    if (!hasInitial) return
+    if (props.initialDispatch?.error) {
+      toaster.error("Dispatch failed", {
+        description: props.initialDispatch.error,
+      })
+    } else if (props.initialDispatch?.result) {
+      toaster.success("Door dispatch sent", { description: props.uid })
+    }
+  })
+
+  // Only auto-dispatch from the browser when not already executed server-side.
   createEffect(
     () => props.uid,
     (uid) => {
+      if (props.initialDispatch?.uid === uid) return
       const controller = new AbortController()
       setResult(null)
       void dispatch(uid, controller.signal)
@@ -111,7 +130,7 @@ export function DoorOpenPage(props: DoorOpenPageProps) {
           <Button
             class="btn btn--secondary"
             render={(btnProps) => (
-              <a {...btnProps} href="/doors" onClick={handleLinkClick("/doors")}>
+              <a {...btnProps} href="/doors">
                 Back to doors
               </a>
             )}
@@ -135,11 +154,7 @@ export function DoorOpenPage(props: DoorOpenPageProps) {
               <Button
                 class="btn btn--secondary"
                 render={(btnProps) => (
-                  <a
-                    {...btnProps}
-                    href="/doors"
-                    onClick={handleLinkClick("/doors")}
-                  >
+                  <a {...btnProps} href="/doors">
                     Back to doors
                   </a>
                 )}
