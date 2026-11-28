@@ -1,35 +1,32 @@
 {% extends "base.html" %}
 
 {% block title %}Open Door{% endblock title %}
-{% block styles %}
-<style>
-  h2.title {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-  }
-  article:last-child, pre:last-child, section {
-    margin-bottom: 0px;
-  }
-  main+footer {
-    padding-top: 0px;
-    padding-bottom: 0px;
-  }
-</style>
-{% endblock styles %}
+{% block description %}Door open dispatch record and upstream controller response.{% endblock description %}
 
 {% block content %}
-<section>
-  <h2 class="title">
-    <img src="/static/logo.svg" alt="" width="48" height="48">
-    Opening Door
-  </h2>
-  <article>
-    <h8>Door</h8>
-    <pre>{{ door | json_encode(pretty=true) }}</pre>
-    <h8>Response</h8>
-    <pre>{{ response | json_encode(pretty=true) }}</pre>
-  </article>
+<section aria-labelledby="open-heading">
+  <div class="page-head">
+    <div class="page-head__group">
+      <h1 id="open-heading">Opening Door</h1>
+      <p class="measured page-head__id">{{ door.uid }}</p>
+    </div>
+    <a class="btn btn--secondary" href="/doors">Back to doors</a>
+  </div>
+
+  <div class="panels dispatch-grid">
+    <section class="dispatch-pane" aria-labelledby="door-payload-heading">
+      <header class="dispatch-pane__head">
+        <h2 id="door-payload-heading">Door</h2>
+      </header>
+      <pre class="payload">{{ door | json_encode(pretty=true) }}</pre>
+    </section>
+
+    <section class="dispatch-pane" aria-labelledby="response-payload-heading">
+      <header class="dispatch-pane__head">
+        <h2 id="response-payload-heading">Response</h2>
+      </header>
+      <pre class="payload">{{ response | json_encode(pretty=true) }}</pre>
+    </section>
+  </div>
 </section>
 {% endblock content %}

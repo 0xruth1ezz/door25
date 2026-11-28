@@ -1,3 +1,39 @@
-<html><body>
-not found :-(
-</body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Requested page was not found on Door25." />
+  <link rel="preload" as="style" href="/static/tokens.css" />
+  <link rel="preload" as="style" href="/static/base.css" />
+  <link rel="preload" as="font" type="font/woff2" href="/static/fonts/host-grotesk-latin.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="/static/fonts/atkinson-mono-latin.woff2" crossorigin />
+  <link rel="stylesheet" href="/static/door25.css" />
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+  <title>Not Found - Door25</title>
+</head>
+<body class="app-body">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="container topbar__inner">
+      <a class="brand" href="/doors" aria-label="Door25 home">
+        <img class="brand__logo" src="/static/logo.svg" alt="" width="28" height="28" />
+        <span class="brand__name">Door25</span>
+      </a>
+      <nav class="topbar__nav" aria-label="Primary">
+        <a class="topbar__link" href="/doors">Doors</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="app-main container">
+    <section class="error-state" aria-labelledby="not-found-heading">
+      <p class="reading">404</p>
+      <h1 id="not-found-heading">Page not found</h1>
+      <p class="lead error-state__copy">The route you requested does not exist on this server.</p>
+      <div class="error-state__actions">
+        <a class="btn btn--secondary" href="/doors">Back to doors</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
