@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Door25 remote door access console." />
+    <script>
+      (function () {
+        try {
+          var m = localStorage.getItem("door25-mode");
+          if (m === "auto" || m === "light" || m === "dark") {
+            document.documentElement.dataset.mode = m;
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/static/fonts/host-grotesk-latin.woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/static/fonts/atkinson-mono-latin.woff2"
+      crossorigin
+    />
+    <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+    <title>Door25</title>
+  </head>
+  <body class="app-body">
+    <div id="app"></div>
+    <script type="module" src="/src/index.tsx"></script>
+  </body>
+</html>

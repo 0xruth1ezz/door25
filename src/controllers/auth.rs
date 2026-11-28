@@ -1,7 +1,6 @@
 use axum::{
     extract::Form,
     http::{header, HeaderValue},
-    middleware,
     response::{IntoResponse, Redirect},
 };
 use loco_rs::prelude::*;
@@ -10,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
 use crate::{
+    controllers::spa::serve_spa,
     mailers::auth::AuthMailer,
-    middleware::browser_auth_middleware,
     models::{
         _entities::users,
         users::{LoginParams, RegisterParams},
@@ -276,23 +275,29 @@ async fn resend_verification_email(
     format::json(())
 }
 
+#[debug_handler]
+async fn logout() -> Result<Response> {
+    let mut response = format::empty_json()?;
+    response.headers_mut().insert(
+        header::SET_COOKIE,
+        HeaderValue::from_static("token=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax"),
+    );
+    Ok(response)
+}
+
 pub fn routes() -> Routes {
     Routes::new()
         .prefix("/api/auth")
         .add("/register", post(register))
         .add("/verify/{token}", get(verify))
         .add("/login", post(login))
+        .add("/logout", post(logout))
         .add("/forgot", post(forgot))
         .add("/reset", post(reset))
         .add("/current", get(current))
         .add("/magic-link", post(magic_link))
         .add("/magic-link/{token}", get(magic_link_verify))
         .add("/resend-verification-mail", post(resend_verification_email))
-}
-
-#[debug_handler]
-pub async fn render_login_view(ViewEngine(v): ViewEngine<TeraView>) -> Result<impl IntoResponse> {
-    format::render().view(&v, "login.html", data!({}))
 }
 
 #[debug_handler]
@@ -324,7 +329,7 @@ pub async fn handle_login(
         token, jwt_secret.expiration
     );
 
-    let mut response = Redirect::to("/").into_response();
+    let mut response = Redirect::to("/doors").into_response();
     response
         .headers_mut()
         .insert(header::SET_COOKIE, HeaderValue::from_str(&cookie_value)?);
@@ -332,21 +337,6 @@ pub async fn handle_login(
     Ok(response)
 }
 
-#[debug_handler]
-pub async fn render_home() -> Result<Response> {
-    Ok(Redirect::to("/doors").into_response())
-}
-
 pub fn public_view_routes() -> Routes {
-    Routes::new()
-        .add("/login", get(render_login_view).post(handle_login))
-}
-
-pub fn protected_view_routes(ctx: &AppContext) -> Routes {
-    Routes::new()
-        .add("/", get(render_home))
-        .layer(middleware::from_fn_with_state(
-            ctx.clone(),
-            browser_auth_middleware,
-        ))
+    Routes::new().add("/login", get(serve_spa).post(handle_login))
 }

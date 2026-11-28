@@ -44,10 +44,9 @@ impl Hooks for App {
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
-        Ok(vec![
-            Box::new(initializers::view_engine::ViewEngineInitializer),
-            Box::new(initializers::oct_keepalive::OctKeepAliveInitializer),
-        ])
+        Ok(vec![Box::new(
+            initializers::oct_keepalive::OctKeepAliveInitializer,
+        )])
     }
 
     fn routes(ctx: &AppContext) -> AppRoutes {
@@ -56,8 +55,7 @@ impl Hooks for App {
             .add_route(controllers::door::routes())
             .add_route(controllers::oct_conf::routes())
             .add_route(controllers::auth::routes())
-            .add_route(controllers::door::view_routes(ctx))
-            .add_route(controllers::auth::protected_view_routes(ctx))
+            .add_route(controllers::spa::protected_routes(ctx))
             .add_route(controllers::auth::public_view_routes())
     }
     async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {

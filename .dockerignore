@@ -11,6 +11,10 @@ target/aarch64-unknown-linux-gnu/*
 !target/aarch64-unknown-linux-gnu/release/
 target/aarch64-unknown-linux-gnu/release/*
 !target/aarch64-unknown-linux-gnu/release/door25-cli
+frontend/node_modules
+.hallmark
+*.sqlite
+*.sqlite-*
 Dockerfile
 .dockerignore
 .git

@@ -11,6 +11,22 @@ env:
   TOOLCHAIN_PROFILE: minimal
 
 jobs:
+  frontend:
+    name: Frontend Check & Build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v7
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install & verify frontend
+        working-directory: frontend
+        run: bun install --frozen-lockfile && bun run typecheck && bun run build
+
   rustfmt:
     name: Check Style
     runs-on: ubuntu-latest
