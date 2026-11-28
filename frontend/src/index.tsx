@@ -1,3 +1,5 @@
+import "@fontsource-variable/dm-sans"
+import "@fontsource-variable/jetbrains-mono"
 import { render } from "@solidjs/web"
 import { App } from "./App"
 import "./styles/app.css"
