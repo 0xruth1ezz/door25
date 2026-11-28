@@ -4,12 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Requested page was not found on Door25." />
+  <script>(function(){try{var m=localStorage.getItem('door25-mode');if(m==='light'||m==='dark'){document.documentElement.dataset.mode=m;}}catch(e){}})();</script>
   <link rel="preload" as="style" href="/static/tokens.css" />
   <link rel="preload" as="style" href="/static/base.css" />
   <link rel="preload" as="font" type="font/woff2" href="/static/fonts/host-grotesk-latin.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="/static/fonts/atkinson-mono-latin.woff2" crossorigin />
   <link rel="stylesheet" href="/static/door25.css" />
   <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+  <script src="/static/theme.js" defer></script>
   <title>Not Found - Door25</title>
 </head>
 <body class="app-body">
@@ -20,9 +22,16 @@
         <img class="brand__logo" src="/static/logo.svg" alt="" width="28" height="28" />
         <span class="brand__name">Door25</span>
       </a>
-      <nav class="topbar__nav" aria-label="Primary">
-        <a class="topbar__link" href="/doors">Doors</a>
-      </nav>
+      <div class="topbar__controls">
+        <nav class="topbar__nav" aria-label="Primary">
+          <a class="topbar__link" href="/doors">Doors</a>
+        </nav>
+        <div class="mode-switch" role="group" aria-label="Color mode">
+          <button class="mode-switch__btn" type="button" data-mode-value="auto" aria-pressed="true">Auto</button>
+          <button class="mode-switch__btn" type="button" data-mode-value="light" aria-pressed="false">Light</button>
+          <button class="mode-switch__btn" type="button" data-mode-value="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
     </div>
   </header>
   <main id="main" class="app-main container">
